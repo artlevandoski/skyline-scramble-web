@@ -173,7 +173,7 @@ so each port is mostly a wrapper:
 
 ### Unity version
 
-Skyline Scramble is being developed for release in Unity 6 at `C:\Other Projects\skyline-scramble` (see its
+Skyline Scramble is being developed for release in Unity 6 at `C:\Unity Projects\skyline-scramble` (see its
 README). This web build stays as the playable demo and teaser. To refresh the Unity project's art, sound and data
 from this build:
 
