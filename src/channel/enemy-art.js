@@ -6,7 +6,7 @@
 // lighting -> raised parts (canopies, props). Sprites face nose-up and are cached at 2x resolution.
 // Enemies fly nose-down on screen, so their lighting is baked from the lower right: after the
 // 180-degree turn the sun lands on the upper left, matching the player.
-import { makeCanvas } from '../game/sprites.js';
+import { makeCanvas } from '../engine/sprites.js';
 
 const K = 2;
 const cache = new Map();

@@ -2,7 +2,7 @@
 // graded sky and stars, drifting cloud banks, sweeping searchlights, flak bursts, a Spitfire
 // formation in silhouette, barrage balloons and a two-layer skyline (Parliament, Big Ben, St Paul's).
 import { VIEW } from './tuning.js';
-import { makeCanvas, cloudSprite, glowSprite } from '../game/sprites.js';
+import { makeCanvas, cloudSprite, glowSprite } from '../engine/sprites.js';
 import { mulberry32 } from '../engine/util.js';
 
 const W = VIEW.w, H = VIEW.h;

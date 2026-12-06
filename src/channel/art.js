@@ -1,6 +1,6 @@
 // Procedural art for The Channel, 1940: aircraft lookup, bullets, London skyline.
 // Original Canvas-drawn shapes, cached to offscreen canvases.
-import { makeCanvas } from '../game/sprites.js';
+import { makeCanvas } from '../engine/sprites.js';
 import { TAU, mulberry32 } from '../engine/util.js';
 import { spitfireSprite } from './spitfire-art.js';
 import { enemySprite } from './enemy-art.js';

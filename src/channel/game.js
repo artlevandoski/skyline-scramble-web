@@ -4,7 +4,7 @@ import { VIEW, LONDON_LINE, PLAYER, SPECIAL, DESTINATION, DIFFICULTY, ENEMIES, E
 import { TIMELINE, MISSION_END } from './waves.js';
 import { World } from './world.js';
 import { planeSprite, blit, tracer, enemyBullet, lifeIcon, bombSprite } from './art.js';
-import { FX } from '../game/fx.js';
+import { FX } from '../engine/fx.js';
 import { sidePanel } from './bezel.js';
 import { label, fitLabel, wrap, plate, keycap } from './ui.js';
 import { renderTitle, renderPause, renderBriefing, renderAttract } from './screens.js';

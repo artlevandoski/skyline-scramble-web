@@ -8,11 +8,9 @@ It is the **playable web demo and teaser**. The full release version is being de
 (`C:\Unity Projects\skyline-scramble`, which may be renamed `Skyline Scramble`). That project is a port of
 this one, so this web build is also the reference for how the game behaves.
 
-The repo also contains an earlier, separate game, **Jet Aces: Vertical Strike** (modern jets; `index.html`,
-`src/game/*`, `src/main.js`, `src/config.js`). **Leave Jet Aces untouched** unless asked. Skyline Scramble
-only shares the low-level `src/engine/*` layer (display scaling, synth audio, input, util) with it.
-
-The folder was renamed from `afterburners` to `skyline-scramble-web`.
+The folder was renamed from `afterburners` to `skyline-scramble-web`. It used to also hold an earlier jet game,
+"Jet Aces", which was removed. It's still in git history before commit `abe786f` if it's ever needed.
+Shared helpers it had (sprites, fx) now live in `src/engine/`.
 
 ## Run
 
@@ -26,8 +24,9 @@ Then open http://localhost:8081/channel1940.html.
 
 `.claude/launch.json` has preview configs:
 - `channel-1940`: port 8081
-- `jet-aces`: port 8080
 - `channel-1940-export`: port 8083, with the export endpoint
+
+`index.html` just redirects to `channel1940.html`.
 
 Opening the HTML directly from disk won't work, because browsers block ES modules on `file://`.
 
@@ -51,6 +50,9 @@ src/channel/bezel.js           side panels: HUD panel, pilot callouts, aircraft 
 src/channel/input.js           keyboard + gamepad mapping
 src/channel/audio.js           gun, engine drone, dive siren, air-raid siren (extends src/engine/audio.js)
 src/dev/export-assets.js       dev-only exporter of art, sound and data for the Unity project
+src/engine/                    display scaling, synth audio base, fx particles, sprite helpers, util
+src/config.js                  fonts, STORAGE_PREFIX ('jetaces:', kept so saved scores survive), default volumes
+src/platform/platform.js       storage, fullscreen, lifecycle
 assets/images/skyline-scramble-logo.png   title logo (transparent PNG)
 assets/audio/defend-the-square.mp3        music, "Defend the Square"
 ```
@@ -125,6 +127,5 @@ If you change tuning, waves or art here and want the Unity version to match, re-
 
 ## Ideas for this version
 
-- Publish as a demo: itch.io, or static hosting such as GitHub Pages or Netlify. Add a service worker for
-  offline play; the PWA manifest is already there.
+- Publish as a demo: itch.io, or static hosting such as GitHub Pages or Netlify.
 - Add a "wishlist on Steam" link to the title and end screens once the Steam page exists.

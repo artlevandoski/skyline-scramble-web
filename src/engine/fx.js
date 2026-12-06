@@ -1,6 +1,6 @@
 // Particle effects: fireballs, smoke, sparks, shock rings, debris, score popups,
 // plus screen shake and flash state.
-import { TAU, rand, compact } from '../engine/util.js';
+import { TAU, rand, compact } from './util.js';
 import { glowSprite } from './sprites.js';
 import { MONO } from '../config.js';
 

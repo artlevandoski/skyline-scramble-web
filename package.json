@@ -1,11 +1,11 @@
 {
-  "name": "jet-aces",
+  "name": "skyline-scramble-web",
   "version": "0.1.0",
-  "description": "Vertical-scrolling arcade jet shooter for the web (portable to mobile/desktop wrappers).",
+  "description": "Skyline Scramble: The Channel, 1940. Browser demo of a WWII arcade shooter.",
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "node serve.mjs",
-    "dev": "node serve.mjs"
+    "start": "node serve.mjs 8081",
+    "dev": "node serve.mjs 8081"
   }
 }

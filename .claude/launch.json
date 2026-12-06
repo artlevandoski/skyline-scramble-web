@@ -2,14 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "jet-aces",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "serve.mjs"
-      ],
-      "port": 8080
-    },
-    {
       "name": "channel-1940",
       "runtimeExecutable": "node",
       "runtimeArgs": [

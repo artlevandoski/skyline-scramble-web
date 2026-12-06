@@ -4,7 +4,7 @@
 // browser console:   const m = await import('/src/dev/export-assets.js'); await m.exportAll();
 // Files land in ./export/.
 import { planeSprite, tracer, enemyBullet, bombSprite, londonSprite } from '../channel/art.js';
-import { cloudSprite, glowSprite, makeCanvas } from '../game/sprites.js';
+import { cloudSprite, glowSprite, makeCanvas } from '../engine/sprites.js';
 import { pilotPortrait } from '../channel/pilot-portrait.js';
 import { renderTitleBackdrop } from '../channel/title-backdrop.js';
 import { ChannelAudio } from '../channel/audio.js';

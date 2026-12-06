@@ -3,7 +3,7 @@
 // Dark Earth / Dark Green camouflage, Type B upper-wing roundels, Sky spinner and
 // fuselage band, red doped gun-port patches, ejector exhausts with soot staining.
 // Drawn once per size and cached at 2x resolution so it stays crisp when the view is scaled up.
-import { makeCanvas } from '../game/sprites.js';
+import { makeCanvas } from '../engine/sprites.js';
 
 const K = 2; // internal supersampling; blit() divides by sprite.k
 const LEN_M = 9.12;

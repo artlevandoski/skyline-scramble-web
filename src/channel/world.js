@@ -2,7 +2,7 @@
 // the aircraft, moving at different speeds for depth) and the London vista with its damage.
 import { VIEW, SCROLL, LONDON_LINE } from './tuning.js';
 import { londonSprite, LONDON_TOP, custom } from './art.js';
-import { cloudSprite, glowSprite } from '../game/sprites.js';
+import { cloudSprite, glowSprite } from '../engine/sprites.js';
 import { TAU, rand, mulberry32, compact } from '../engine/util.js';
 
 const W = VIEW.w;
