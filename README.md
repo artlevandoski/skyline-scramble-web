@@ -171,6 +171,17 @@ so each port is mostly a wrapper:
 - **Real art / audio later:** `sprites.js` and `audio.js` are the only places to change. Return image-backed
   sprites `{canvas, ox, oy}` or play decoded audio buffers instead.
 
+### Unity version
+
+Skyline Scramble is being developed for release in Unity 6 at `C:\Other Projects\skyline-scramble` (see its
+README). This web build stays as the playable demo and teaser. To refresh the Unity project's art, sound and data
+from this build:
+
+1. Run `node serve.mjs 8083 --export`. The export endpoint only exists with this flag and only writes inside `./export/`.
+2. Open `http://localhost:8083/channel1940.html`.
+3. In the console, run `(await import('/src/dev/export-assets.js')).exportAll()`.
+4. Copy `export/{art,audio,data}` into the Unity project's `Assets/Resources/{Art,Audio,Data}`.
+
 ## IP note
 
 The aircraft are real-world types, which anyone can depict. The game deliberately avoids film and game
