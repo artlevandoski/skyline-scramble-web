@@ -357,3 +357,6 @@ export class World {
   }
 }
 
+
+// Exposed for the dev asset exporter (src/dev/export-assets.js).
+export { seaTile, landTile, cloudShadow };
