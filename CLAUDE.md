@@ -9,7 +9,7 @@ It is the **playable web demo and teaser**. The full release version is being de
 this one, so this web build is also the reference for how the game behaves.
 
 The folder was renamed from `afterburners` to `skyline-scramble-web`. It used to also hold an earlier jet game,
-"Jet Aces", which was removed. It's still in git history before commit `abe786f` if it's ever needed.
+"Jet Aces", which was removed. It's still in git history (last present in commit `abe786f`) if it's ever needed.
 Shared helpers it had (sprites, fx) now live in `src/engine/`.
 
 ## Run
