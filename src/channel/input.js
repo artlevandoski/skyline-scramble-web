@@ -1,5 +1,5 @@
 // Keyboard + gamepad + mouse input for The Channel, 1940.
-//   Keyboard:  WASD / arrows steer, Space fire, X special, Esc / P pause, M mute
+//   Keyboard:  WASD / arrows steer, K special, Esc / P pause, M mute, F fullscreen (guns are automatic; Space also fires)
 //   Gamepad:   left stick / D-pad steer, A or RT fire, X special, Start pause
 //   Menus:     arrows / WASD / D-pad / stick to move, Enter / Space / A to choose, Esc / B to go back;
 //              the mouse can hover and click menu items too.
@@ -13,7 +13,7 @@ const MOVE = {
 };
 const FIRE = ['Space'];
 // Keys whose browser default (page scroll, focus moves) must never fire during play.
-const PREVENT = new Set([...Object.keys(MOVE), 'Space', 'KeyX', 'Enter', 'Escape', 'Tab', 'PageUp', 'PageDown', 'Home', 'End']);
+const PREVENT = new Set([...Object.keys(MOVE), 'Space', 'KeyK', 'Enter', 'Escape', 'Tab', 'PageUp', 'PageDown', 'Home', 'End']);
 
 // Standard gamepad mapping indices
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -74,7 +74,7 @@ export class Input {
         if (code === 'Escape' || code === 'Backspace') this.e.back = true;
         if (/^Key[A-Z]$/.test(code)) this.e.chars.push(code[3]); // initials entry (queued: several per frame)
         if (code === 'Escape' || code === 'KeyP') this.e.pause = true;
-        if (code === 'KeyX') this.e.special = true;
+        if (code === 'KeyK') this.e.special = true;
         if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') this.e.confirm = true;
         if (code === 'KeyR') this.e.restart = true;
         if (code === 'KeyM') this.e.mute = true;

@@ -1,4 +1,4 @@
-// Scrolling 2.5D backdrop: sea, coastlines, convoy ships, two cloud layers (below and above
+// Scrolling 2.5D backdrop: sea, the Dover cliffs at the start, convoy ships, two cloud layers (below and above
 // the aircraft, moving at different speeds for depth) and the London vista with its damage.
 import { VIEW, SCROLL, LONDON_LINE } from './tuning.js';
 import { londonSprite, LONDON_TOP, custom } from './art.js';
@@ -145,7 +145,6 @@ export class World {
     this.fires = []; // London fires: {x, life, size}
     this.londonFlash = 0;
     this.cloudDensity = 1;
-    this.franceCoastAt = Infinity; // dist at which the French coast appears ahead (set by the mission timeline)
     for (let i = 0; i < 6; i++) this._addCloud(this.lowClouds, rand(-200, VIEW.h), false);
     for (let i = 0; i < 3; i++) this._addCloud(this.highClouds, rand(-300, VIEW.h), true);
     this._shipT = 4;
@@ -180,13 +179,18 @@ export class World {
     while (this.lowClouds.length < wantLow) this._addCloud(this.lowClouds, entry(200, 500), false);
     while (this.highClouds.length < wantHigh) this._addCloud(this.highClouds, entry(400, 900), true);
     this._shipT -= dt * m;
-    if (this._shipT <= 0 && this.dist > 2400 && this.dist < this.franceCoastAt) {
+    if (this._shipT <= 0 && this.dist > 2400) {
       this._shipT = rand(6, 11);
       const x = rand(120, W - 120), n = Math.random() < 0.5 ? 3 : 1;
       for (let i = 0; i < n; i++) this.ships.push({ x: x + i * 70 - (n - 1) * 35, y: -80 - i * 90, len: rand(46, 70), dir: Math.random() < 0.5 ? -0.35 : 0.35 });
     }
     for (const f of this.fires) f.life += dt;
     this.londonFlash = Math.max(0, this.londonFlash - dt * 1.5);
+  }
+
+  // Bomb damage repaired between waves: put out the oldest fire.
+  repairLondon() {
+    this.fires.shift();
   }
 
   hitLondon(x) {
@@ -212,17 +216,10 @@ export class World {
     ctx.fillRect(0, 0, W, VIEW.h);
 
     this._renderShips(ctx);
-    // English coast (white cliffs of Dover) scrolls away beneath us at the start
-    // The route follows the briefing map: scramble from the London side (the white cliffs of
-    // Dover scroll away beneath us), intercept over the Channel, and push on to the French coast.
+    // We scramble from the London side: the white cliffs of Dover scroll away beneath us at the
+    // start, and the rest of the battle is fought over open water.
     const englandEdge = 40 + this.dist; // land is below this line
-    if (englandEdge < VIEW.h + 120) this._coast(ctx, englandEdge, true, true);
-    // French coast appears at the top near the end of the mission
-    if (this.dist > this.franceCoastAt) {
-      // moves with the ground, then keeps going: the sea leaves the bottom and we're over France
-      const edge = -260 + (this.dist - this.franceCoastAt);
-      this._coast(ctx, edge, false, false);
-    }
+    if (englandEdge < VIEW.h + 120) this._coast(ctx, englandEdge);
     // cloud shadows on the sea
     ctx.globalAlpha = 0.16;
     for (const c of this.lowClouds) {
@@ -236,34 +233,31 @@ export class World {
     ctx.globalAlpha = 1;
   }
 
-  // landBelow: land is below the edge (coast scrolling away) or above it (coast arriving).
-  // chalk: white cliffs of Dover; otherwise sand and rock (the French side).
-  _coast(ctx, edge, landBelow, chalk) {
-    const seed = landBelow ? 1.3 : 4.1;
+  // The white cliffs of Dover: land below the edge, sea above it.
+  _coast(ctx, edge) {
     const step = 16;
-    const yAt = (x) => edge + coastJag(x + (landBelow ? 0 : 700), seed);
+    const yAt = (x) => edge + coastJag(x, 1.3);
     // land
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(-10, landBelow ? VIEW.h + 10 : -10);
+    ctx.moveTo(-10, VIEW.h + 10);
     for (let x = -10; x <= W + step; x += step) ctx.lineTo(x, yAt(x));
-    ctx.lineTo(W + 10, landBelow ? VIEW.h + 10 : -10);
+    ctx.lineTo(W + 10, VIEW.h + 10);
     ctx.closePath();
     ctx.clip();
     fillTiled(ctx, landTile().canvas, 0, this.dist % TILE);
     ctx.restore();
     // cliff face + surf on the sea side of the edge
-    const dir = landBelow ? -1 : 1; // which way is the sea
     ctx.beginPath();
     for (let x = -10; x <= W + step; x += step) ctx.lineTo(x, yAt(x));
-    for (let x = W + step; x >= -10; x -= step) ctx.lineTo(x, yAt(x) + dir * (chalk ? 26 : 14));
+    for (let x = W + step; x >= -10; x -= step) ctx.lineTo(x, yAt(x) - 26);
     ctx.closePath();
-    ctx.fillStyle = chalk ? '#e9e6d6' : '#c9bf9a'; // chalk cliffs vs. sand/rock
+    ctx.fillStyle = '#e9e6d6'; // chalk
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    for (let x = -10; x <= W + step; x += step) ctx.lineTo(x, yAt(x) + dir * (chalk ? 34 : 22) + Math.sin(x * 0.05 + this.dist * 0.01) * 3);
+    for (let x = -10; x <= W + step; x += step) ctx.lineTo(x, yAt(x) - 34 + Math.sin(x * 0.05 + this.dist * 0.01) * 3);
     ctx.stroke();
   }
 

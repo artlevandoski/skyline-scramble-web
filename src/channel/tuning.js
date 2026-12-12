@@ -24,10 +24,16 @@ export const PLAYER = {
 export const SPECIAL = {
   // "Scramble": a flight of friendly Spitfires sweeps up the screen.
   start: 3, // uses at the start of the game
-  max: 5,
-  awardEvery: 25000, // +1 use every N points
+  max: 5, // most you can hold at once, however they were earned
+  awardEvery: 25000, // +1 use every N points (and +1 for a wave where nothing gets through)
   sweepTime: 1.4, // seconds for the flight to cross the screen
   damage: 40, // damage dealt to each enemy touched by the sweep
+};
+
+export const EXTRA_LIVES = {
+  max: 5, // most aircraft you can hold at once
+  at: [25000, 75000, 150000, 250000], // scores that earn an extra aircraft...
+  thenEvery: 150000, // ...and then one more every N points after the last of those
 };
 
 export const SCROLL = {
@@ -46,12 +52,36 @@ export const DESTINATION = {
   fighterDamage: 0, // Bf 109s are escorts: they do not bomb London
 };
 
-// Global multipliers — the quickest way to make the level easier or harder.
+// Global multipliers — the quickest way to make every wave easier or harder (see also WAVES).
 export const DIFFICULTY = {
   enemySpeed: 1.0, // scales every enemy's flight speed
-  spawnRate: 1.0, // > 1 = waves arrive sooner (timeline runs faster)
+  spawnRate: 1.0, // > 1 = aircraft arrive sooner within each wave
   enemyFire: 0.85, // > 1 = enemies shoot more often (eased when boost was removed)
   enemyBulletSpeed: 1.0,
+};
+
+// Endless waves. Each wave has more aircraft than the last, and they fly faster, take more hits and
+// shoot more often. The ramps below are multipliers: 1 on wave 1, then +perWave each wave up to max.
+export const WAVES = {
+  lead: 3, // seconds of warning (WAVE n title) before the first aircraft arrive
+  breather: 3.5, // seconds between clearing a wave and the next one starting
+  duration: { start: 18, perWave: 2, max: 36 }, // seconds over which a wave's aircraft arrive
+  bombers: { start: 5, perWave: 2.6 }, // aircraft on the first wave, and extra per wave after it
+  fighters: { start: 4, perWave: 2.4 },
+  stukas: { from: 3, start: 2, perWave: 1.4 }, // from = first wave they appear on
+  headonFrom: 4, // first wave with head-on Bf 109 passes
+  raidEvery: 5, // every Nth wave is a main raid...
+  raidSize: 1.35, // ...with this many times the aircraft
+  speed: { perWave: 0.05, max: 1.6 },
+  fire: { perWave: 0.14, max: 3 },
+  bulletSpeed: { perWave: 0.04, max: 1.6 },
+  hp: { perWave: 0.08 }, // no max: bombers keep getting tougher, so no run lasts for ever
+  // rewards for clearing a wave
+  clearBonus: 500, // points x wave number
+  cleanBonus: 500, // extra points x wave number if nothing got through
+  repair: 5, // London health restored
+  cleanRepair: 5, // extra London health if nothing got through
+  // ...plus a Scramble if nothing got through, and an extra aircraft for beating a main raid
 };
 
 // length = on-screen length in px (roughly true scale against the 88 px Spitfire); radius = hitbox
@@ -72,8 +102,11 @@ export const MUSIC = {
 export const ATTRACT = {
   idle: 20, // seconds of no input on the title screen before the demo starts
   length: 40, // seconds of demo before returning to the title
+  wave: 4, // the demo shows this wave
 };
 
+// End-of-mission bonuses of the old two-minute mission. Not used by the endless web game; kept
+// because they are exported to the Unity project.
 export const SCORE = {
   londonBonusPerPoint: 200, // mission-complete bonus per remaining London health point
   lifeBonus: 5000,

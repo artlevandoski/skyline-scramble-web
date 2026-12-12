@@ -72,8 +72,8 @@ export function drawControls(g, ctx, cx, y, w) {
   label(ctx, pad ? 'CONTROLLER ●' : 'CONTROLLER', cols[2], y, 15, pad ? '#7fdc6a' : C.muted, 'left');
   const rows = [
     ['Steer', 'WASD / Arrows', 'Left stick / D-pad'],
-    ['Fire (hold)', 'Space', 'A  or  RT'],
-    ['Scramble', 'X', 'X'],
+    ['Fire', 'Automatic', 'Automatic'],
+    ['Scramble', 'K', 'X'],
     ['Pause', 'Esc / P', 'Start'],
     ['Menu select', 'Arrows / Mouse', 'D-pad / Stick'],
     ['Menu back', 'Esc', 'B'],
@@ -145,6 +145,7 @@ export function renderAttract(g, ctx) {
     const y = py + 100 + i * rowH, col = i === 0 ? '#ffe680' : i < 3 ? C.cream : '#dfe8ee';
     label(ctx, `${i + 1}.`, px + 90, y, 24, col, 'right', MONO);
     label(ctx, r.i, px + 150, y, 26, col, 'left', MONO);
+    if (r.w) label(ctx, `WAVE ${r.w}`, px + 290, y, 20, C.muted, 'center', MONO);
     label(ctx, String(r.s).padStart(7, '0'), px + pw - 70, y, 26, col, 'right', MONO);
   });
   ctx.globalAlpha = 1;
@@ -174,8 +175,9 @@ export function renderPause(g, ctx) {
 // ------------------------------------------------------------------ Mission Objective briefing
 // Stylised situation map of the Strait of Dover (local units 580 x 510).
 const ENGLAND = [[0, 0], [520, 0], [500, 40], [460, 90], [420, 120], [330, 146], [298, 150], [330, 158], [430, 172], [470, 190], [455, 235], [440, 270], [400, 318], [300, 330], [150, 350], [0, 330]];
-const FRANCE = [[580, 510], [0, 510], [0, 470], [200, 452], [330, 432], [420, 402], [470, 352], [520, 332], [580, 322]];
-const PLACES = { london: [298, 152], dover: [442, 268], calais: [524, 342], channel: [210, 398] };
+// Only a corner of France (smaller than life), so the Channel reads as a wide stretch of water.
+const FRANCE = [[580, 510], [250, 510], [330, 498], [430, 476], [495, 448], [535, 416], [580, 400]];
+const PLACES = { london: [298, 152], dover: [442, 268], calais: [546, 415] };
 
 function drawMap(g, ctx, x, y, w, h) {
   const k = Math.min(w / 580, h / 510);
@@ -205,14 +207,13 @@ function drawMap(g, ctx, x, y, w, h) {
     ctx.stroke();
   }
   label(ctx, 'ENGLAND', ...P([150, 210]), 18, 'rgba(240,235,210,0.7)');
-  label(ctx, 'FRANCE', ...P([200, 488]), 18, 'rgba(240,235,210,0.7)');
-  label(ctx, 'THE CHANNEL', ...P(PLACES.channel), 16, 'rgba(170,205,230,0.6)');
+  label(ctx, 'FRANCE', ...P([490, 490]), 18, 'rgba(240,235,210,0.7)');
   // raid routes from the French coast to London (animated dashes)
   ctx.strokeStyle = '#ff5a3c';
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 10]);
   ctx.lineDashOffset = -g.time * 30;
-  const routes = [[[540, 430], [430, 300], [298, 156]], [[400, 470], [360, 300], [300, 160]]];
+  const routes = [[[545, 452], [430, 300], [298, 156]], [[405, 494], [360, 310], [300, 160]]];
   for (const [a, m, b] of routes) {
     ctx.beginPath();
     ctx.moveTo(...P(a));
@@ -242,7 +243,7 @@ function drawMap(g, ctx, x, y, w, h) {
   ctx.beginPath(); ctx.arc(lx, ly, 6, 0, 7); ctx.fill();
   label(ctx, 'LONDON', lx - 16, ly - 24, 16, '#ffd678');
   // towns
-  for (const [name, p, dx, dy] of [['DOVER', PLACES.dover, -50, -4], ['CALAIS', PLACES.calais, 10, 22]]) {
+  for (const [name, p, dx, dy] of [['DOVER', PLACES.dover, -50, -4], ['CALAIS', PLACES.calais, -22, -22]]) {
     const [tx, ty] = P(p);
     ctx.fillStyle = '#f0ebd2';
     ctx.beginPath(); ctx.arc(tx, ty, 4, 0, 7); ctx.fill();
@@ -291,7 +292,7 @@ export function renderBriefing(g, ctx) {
   // header
   label(ctx, 'MISSION OBJECTIVE', W / 2, 70, 18, C.brass);
   label(ctx, 'THE CHANNEL, 1940', W / 2, 116, 52, C.cream);
-  label(ctx, 'No. 11 Group, Fighter Command  ·  Summer 1940  ·  Raid plotted over the Channel', W / 2, 162, 18, C.muted);
+  label(ctx, 'No. 11 Group, Fighter Command  ·  Summer 1940  ·  Raids plotted over the Channel', W / 2, 162, 18, C.muted);
   ctx.fillStyle = 'rgba(201,162,79,0.5)';
   ctx.fillRect(W / 2 - 520, 190, 1040, 1.5);
 
@@ -305,9 +306,9 @@ export function renderBriefing(g, ctx) {
   label(ctx, 'OBJECTIVES', rx, y, 20, C.brass, 'left');
   y += 36;
   const objectives = [
-    'Intercept the raid over the Channel.',
-    'Shoot down the He 111 bombers before they cross into London.',
-    `Keep London standing: each bomber that gets through costs ${DESTINATION.bomberDamage}%.`,
+    'Hold the line for as long as you can. Every wave is bigger, faster and tougher.',
+    'Stop the bombers: every one that gets through damages London.',
+    'Let nothing through to repair London and earn a Scramble.',
   ];
   ctx.font = `bold 20px ${FONT}`;
   objectives.forEach((s, i) => {
@@ -324,14 +325,16 @@ export function renderBriefing(g, ctx) {
   label(ctx, 'THREATS', rx, y, 20, C.brass, 'left');
   y += 20;
   const threats = [
-    ['he111', 'He 111 BOMBER', 'Priority target. Heading for London.', '#ff8a6a'],
-    ['bf109', 'Bf 109 FIGHTER', 'Escorts the bombers and will attack you.', C.text],
-    ['ju87', 'Ju 87 DIVE BOMBER', 'Listen for the klaxon, then get out from under it.', C.text],
+    ['he111', 'He 111 BOMBER', 'Priority target. Heading for London.', '#ff8a6a', DESTINATION.bomberDamage],
+    ['bf109', 'Bf 109 FIGHTER', 'Escorts the bombers and will attack you.', C.text, DESTINATION.fighterDamage],
+    ['ju87', 'Ju 87 DIVE BOMBER', 'Listen for the klaxon, then get out from under it.', C.text, DESTINATION.stukaDamage],
   ];
-  for (const [type, name, desc, col] of threats) {
+  // damage: London health lost if one gets through
+  for (const [type, name, desc, col, damage] of threats) {
     plate(ctx, rx, y, rw, 70, 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.08)', 8);
     blit(ctx, planeSprite(type, Math.round(ENEMIES[type].length * 0.5)), rx + 46, y + 35, Math.PI, 1, 1);
     label(ctx, name, rx + 96, y + 22, 18, col, 'left');
+    label(ctx, damage ? `LONDON -${damage}%` : 'NO LONDON DAMAGE', rx + rw - 16, y + 22, damage ? 18 : 14, damage ? C.red : C.muted, 'right');
     fitLabel(ctx, desc, rx + 96, y + 48, 16, C.muted, rw - 110);
     y += 80;
   }
@@ -340,7 +343,7 @@ export function renderBriefing(g, ctx) {
   label(ctx, 'SUPPORT', rx, y, 20, C.brass, 'left');
   y += 32;
   const pad = g._device() === 'pad';
-  fitLabel(ctx, `${SPECIAL.start} Scrambles: press X to call B Flight to sweep the sky clear.`, rx, y, 18, '#ffffff', rw);
+  fitLabel(ctx, `${SPECIAL.start} Scrambles: press ${pad ? 'X' : 'K'} to call B Flight to sweep the sky clear.`, rx, y, 18, '#ffffff', rw);
 
   // prompt
   if (t > 0.4 && Math.floor(g.time * 2) % 2 === 0) {

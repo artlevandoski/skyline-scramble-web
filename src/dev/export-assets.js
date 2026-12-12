@@ -9,7 +9,7 @@ import { pilotPortrait } from '../channel/pilot-portrait.js';
 import { renderTitleBackdrop } from '../channel/title-backdrop.js';
 import { ChannelAudio } from '../channel/audio.js';
 import * as T from '../channel/tuning.js';
-import { TIMELINE } from '../channel/waves.js';
+import { TIMELINE } from './classic-mission.js';
 import { MUSIC } from '../channel/tuning.js';
 
 const log = [];

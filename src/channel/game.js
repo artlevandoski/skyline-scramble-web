@@ -1,7 +1,8 @@
 // The Channel, 1940 — game state machine, simulation, collisions, rendering and HUD.
-// States: 'title' -> 'play' <-> 'paused' -> 'over' | 'won' -> 'play' (restart) or 'title'.
-import { VIEW, LONDON_LINE, PLAYER, SPECIAL, DESTINATION, DIFFICULTY, ENEMIES, ENEMY_BULLET_SPEED, SCORE, MUSIC, ATTRACT, SCROLL } from './tuning.js';
-import { TIMELINE, MISSION_END } from './waves.js';
+// States: 'title' -> 'briefing' -> 'play' <-> 'paused' -> 'over' -> 'play' (restart) or 'title'.
+// Play is endless: waves keep coming, each harder, until London falls or the last aircraft is lost.
+import { VIEW, LONDON_LINE, PLAYER, SPECIAL, DESTINATION, DIFFICULTY, ENEMIES, ENEMY_BULLET_SPEED, WAVES, EXTRA_LIVES, MUSIC, ATTRACT, SCROLL } from './tuning.js';
+import { buildWave } from './waves.js';
 import { World } from './world.js';
 import { planeSprite, blit, tracer, enemyBullet, lifeIcon, bombSprite } from './art.js';
 import { FX } from '../engine/fx.js';
@@ -16,20 +17,21 @@ import { FONT, MONO } from '../config.js';
 const W = VIEW.w, H = VIEW.h;
 const PLAYER_LEN = 88;
 const PLAYER_TOP = 140, PLAYER_BOTTOM = LONDON_LINE - 72;
-const HI_KEY = 'channel1940:hi';
+const HI_KEY = 'channel1940:endless-hi'; // endless scores are kept apart from the old two-minute mission's
 const MUTE_KEY = 'channel1940:muted';
 const OPT_KEY = 'channel1940:options';
-const SCORES_KEY = 'channel1940:scores';
+const SCORES_KEY = 'channel1940:endless-scores'; // rows: { i: initials, s: score, w: wave reached }
 const TABLE_SIZE = 10;
 // starter table so the attract screen is never empty; real runs push these out
 const DEFAULT_SCORES = [
-  ['ACE', 30000], ['RAF', 25000], ['SKY', 20000], ['DOV', 16000], ['HRN', 12000],
-  ['BIG', 10000], ['BEN', 8000], ['TOM', 6000], ['SPT', 4000], ['MKI', 2000],
-].map(([i, s]) => ({ i, s }));
+  ['ACE', 100000, 10], ['RAF', 80000, 8], ['SKY', 60000, 6], ['DOV', 45000, 5], ['HRN', 32000, 5],
+  ['BIG', 22000, 4], ['BEN', 15000, 3], ['TOM', 10000, 3], ['SPT', 6000, 2], ['MKI', 3000, 1],
+].map(([i, s, w]) => ({ i, s, w }));
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 // Pilot callout timing (seconds): the pilot appears, then speaks, then lingers and leaves.
 const CALL = { fadeIn: 0.5, lead: 2.5, after: 2.5, fadeOut: 0.5 };
 const readTime = (text) => Math.max(3.2, 1.4 + text.length * 0.06); // long enough to read the line
+const WAVE_MSG = 3; // seconds the large wave title stays up
 const VOL_DEFAULT = 7; // slider position that plays at the tuned base volume (0..10)
 const IMPACT_Y = 1004; // where bombs burst on the London skyline
 const SHADOW = { dx: 26, dy: 40 }; // shadow offset per unit of altitude (sun upper-left)
@@ -79,16 +81,22 @@ export class Game {
     this.london = DESTINATION.health;
     this.specials = SPECIAL.start;
     this.nextAward = SPECIAL.awardEvery;
-    this.waveT = 0;
-    this.waveIdx = 0;
+    this.livesEarned = 0; // extra aircraft earned by score so far
+    this.wave = 0; // step() starts wave 1 (see _startWave)
+    this.plan = null; // the wave in progress, from buildWave()
+    this.waveT = 0; // seconds since this wave started
+    this.waveIdx = 0; // next entry of plan.events
+    this.waveThrough = 0; // raiders that reached London this wave
+    this.clearT = 0; // > 0: wave beaten, counting down to the next one
+    this.waveMsg = null; // large on-screen wave title
     this.bannerMsg = null;
     this.ending = null;
     this.endT = 0;
-    this.stats = { kills: 0, bombersDown: 0, through: 0, bonus: null };
+    this.stats = { kills: 0, bombersDown: 0, through: 0, held: 0 };
     this.londonHitT = 0;
     this.strikes = []; // bombs falling on London after a raider crosses the line
-    this.callout = null; // area callout: the pilot appears, speaks the line, then leaves
-    this.areasSeen = new Set();
+    this.callout = null; // the pilot appears, speaks the line, then leaves
+    this.channelSeen = false;
   }
 
   // ======================================================================== update
@@ -96,7 +104,7 @@ export class Game {
     const e = this.input.e;
     this.time += dt;
     // while initials are being typed, M and F are letters, not shortcuts
-    const typing = this.entry && !this.entry.done && (this.state === 'over' || this.state === 'won');
+    const typing = this.entry && !this.entry.done && this.state === 'over';
     if (e.mute && !typing) this.toast(this.toggleMute() ? 'SOUND OFF' : 'SOUND ON');
     if (e.fullscreen && !typing) this.platform.toggleFullscreen();
     if (this.toastMsg) {
@@ -144,9 +152,7 @@ export class Game {
         else this._menuUpdate();
         break;
       case 'over':
-      case 'won':
         this.endT += dt;
-        this._tickCallout(dt);
         this.world.update(dt);
         this.fx.update(dt);
         if (this.endT > 1.2) {
@@ -186,6 +192,7 @@ export class Game {
   // Attract mode: the game flies itself (silently) under the high-score table.
   startAttract() {
     this.newGame();
+    this.wave = ATTRACT.wave - 1; // skip ahead to a busier wave
     this.state = 'attract';
     this.attractT = 0;
     this.audio.quiet = true;
@@ -197,7 +204,11 @@ export class Game {
   }
 
   _flight() {
-    return this.state === 'attract' ? demoPilot(this) : this.input.flight();
+    if (this.state === 'attract') return demoPilot(this);
+    const f = this.input.flight();
+    // the guns fire by themselves, but rest while the sky is empty between waves
+    if (this.enemies.some((e) => !e.through && e.y > -40)) f.fire = true;
+    return f;
   }
 
   _specialPressed() {
@@ -243,7 +254,7 @@ export class Game {
 
   _submitEntry() {
     const en = this.entry, name = en.letters.map((l) => l || ' ').join('').trimEnd() || '???';
-    this.scores.splice(en.rank, 0, { i: name, s: this.score });
+    this.scores.splice(en.rank, 0, { i: name, s: this.score, w: this.wave });
     this.scores.length = Math.min(this.scores.length, TABLE_SIZE);
     this.platform.storage.set(SCORES_KEY, this.scores);
     this.hi = Math.max(this.hi, this.scores[0].s);
@@ -352,9 +363,11 @@ export class Game {
   }
 
   step(dt) {
-    // --- mission timeline
+    // --- waves
+    if (!this.plan) this._startWave(this.wave + 1);
     this.waveT += dt * DIFFICULTY.spawnRate;
-    while (this.waveIdx < TIMELINE.length && TIMELINE[this.waveIdx].t <= this.waveT) TIMELINE[this.waveIdx++].do(this);
+    const events = this.plan.events;
+    while (this.waveIdx < events.length && events[this.waveIdx].t <= this.waveT) events[this.waveIdx++].do(this);
     for (const p of this.pending) {
       p.t -= dt;
       if (p.t <= 0) this.spawn(p.type, p.o);
@@ -364,10 +377,11 @@ export class Game {
       this.bannerMsg.t += dt;
       if (this.bannerMsg.t > 4) this.bannerMsg = null;
     }
+    if (this.waveMsg && (this.waveMsg.t += dt) > WAVE_MSG) this.waveMsg = null;
 
     this._updatePlayer(dt);
     this.world.update(dt);
-    this._updateAreas(dt);
+    this._updateOpening(dt);
     this._updateEnemies(dt);
     this._updateBullets(dt);
     this._updateSweep(dt);
@@ -376,13 +390,14 @@ export class Game {
     this.fx.update(dt);
     this.londonHitT = Math.max(0, this.londonHitT - dt);
 
-    // --- win / lose
+    // --- lose, or on to the next wave
     if (!this.ending) {
       if (this.london <= 0) this.ending = { reason: 'london', t: 1.6 };
       else if (this.lives <= 0 && !this.player.alive) this.ending = { reason: 'shot', t: 1.8 };
-      else if (this.waveIdx >= TIMELINE.length && this.waveT > MISSION_END && !this.enemies.length && !this.pending.length && !this.strikes.length) {
-        this.ending = { reason: 'won', t: 1.2 };
-      }
+      else if (this.clearT > 0) {
+        this.clearT -= dt;
+        if (this.clearT <= 0) this.plan = null; // the next step starts the next wave
+      } else if (this.waveIdx >= events.length && !this.enemies.length && !this.pending.length && !this.strikes.length) this._waveCleared();
     } else {
       this.ending.t -= dt;
       if (this.ending.t <= 0) this._finish(this.ending.reason);
@@ -390,15 +405,8 @@ export class Game {
   }
 
   _finish(reason) {
-    this.callout = null; // any area callout in progress gives way to the result
-    if (reason === 'won') {
-      const londonBonus = Math.round(this.london) * SCORE.londonBonusPerPoint;
-      const lifeBonus = this.lives * SCORE.lifeBonus;
-      this.stats.bonus = { londonBonus, lifeBonus };
-      this.score += londonBonus + lifeBonus;
-      this.audio.play('clear');
-      this._startCallout(null, 'Job well done!', 1.0);
-    } else this.audio.play('gameover');
+    this.callout = null; // any callout in progress gives way to the result
+    this.audio.play('gameover');
     this.stats.reason = reason;
     this.stats.newHi = this.score > this.hi;
     // a score that makes the top ten gets an initials entry
@@ -407,9 +415,69 @@ export class Game {
     this.entry = this.score > 0 && rank >= 0 && rank < TABLE_SIZE
       ? { letters: ['', '', ''], slot: 0, rank, done: false, doneT: 0 } // always blank: never someone else's initials
       : null;
-    this.state = reason === 'won' ? 'won' : 'over';
+    this.state = 'over';
     this.endT = 0;
     this.bannerMsg = null;
+    this.waveMsg = null;
+  }
+
+  // ------------------------------------------------------------------------ waves
+  _startWave(n) {
+    this.wave = n;
+    this.plan = buildWave(n);
+    this.waveT = 0;
+    this.waveIdx = 0;
+    this.waveThrough = 0;
+    this.clearT = 0;
+    this.waveMsg = { title: `WAVE ${n}`, sub: this.plan.sub, color: this.plan.raid ? '#ff8a6a' : '#f3e6c0', t: 0 };
+    if (this.plan.raid) this.audio.play('raid');
+    else if (n > 1) this.audio.play('ready'); // wave 1 already has the mission-start sound
+  }
+
+  // Sky clear: pay the bonus, patch London up a little, and take a short breather.
+  _waveCleared() {
+    const n = this.wave, clean = !this.waveThrough;
+    this.stats.held = n;
+    this.clearT = WAVES.breather;
+    const bonus = n * (WAVES.clearBonus + (clean ? WAVES.cleanBonus : 0));
+    const before = this.london;
+    this.london = Math.min(DESTINATION.health, before + WAVES.repair + (clean ? WAVES.cleanRepair : 0));
+    const repaired = Math.round(this.london - before);
+    if (repaired) this.world.repairLondon();
+    if (this.london >= DESTINATION.health) this.world.fires.length = 0;
+    let sub = `${clean ? 'Nothing got through' : 'Wave bonus'}  +${bonus}`;
+    if (repaired) sub += `  ·  London repaired +${repaired}%`;
+    this.waveMsg = { title: `WAVE ${n} HELD`, sub, color: '#7fdc6a', t: 0 };
+    this.audio.play('clear');
+    if (this.plan.raid) {
+      this._awardLife();
+      if (!this.callout) this._startCallout('Job well done!', 0.5);
+    }
+    if (clean) this._awardScramble();
+    this._addPoints(bonus);
+  }
+
+  // +1 Scramble / aircraft, unless already holding the maximum
+  _awardScramble() {
+    if (this.specials >= SPECIAL.max) return;
+    this.specials++;
+    this._awardToast('SCRAMBLE');
+  }
+
+  _awardLife() {
+    if (this.lives >= EXTRA_LIVES.max) return;
+    this.lives++;
+    this._awardToast('AIRCRAFT');
+  }
+
+  // Awards that land together (say, a clean raid) share one message: "+1 AIRCRAFT · +2 SCRAMBLES"
+  _awardToast(what) {
+    const m = this.toastMsg;
+    const got = m && m.got && m.t < 0.5 ? m.got : {};
+    got[what] = (got[what] || 0) + 1;
+    this.toast(Object.entries(got).map(([k, n]) => `+${n} ${k}${n > 1 && k === 'SCRAMBLE' ? 'S' : ''}`).join(' · '));
+    this.toastMsg.got = got;
+    this.audio.play('oneUp');
   }
 
   banner(title, sub, sound) {
@@ -489,7 +557,9 @@ export class Game {
       return;
     }
     const def = ENEMIES[type];
-    const e = { type, def, hp: def.hp, x: 0, y: -80, heading: Math.PI / 2, speed: def.speed * DIFFICULTY.enemySpeed, turn: 0, t: 0, flash: 0, scale: 1, alt: 1, fireT: def.fireEvery ? rand(0.6, 1.2) * def.fireEvery : 0, through: false, seed: rand(0, 100) };
+    const mul = this.plan.mul; // this wave's difficulty
+    const speedMul = DIFFICULTY.enemySpeed * mul.speed, maxHp = Math.round(def.hp * mul.hp);
+    const e = { type, def, hp: maxHp, maxHp, x: 0, y: -80, heading: Math.PI / 2, speedMul, speed: def.speed * speedMul, turn: 0, t: 0, flash: 0, scale: 1, alt: 1, fireT: def.fireEvery ? rand(0.6, 1.2) * def.fireEvery : 0, through: false, seed: rand(0, 100) };
     if (type === 'bf109') {
       e.pattern = o.pattern || 'dive';
       e.phase = e.pattern;
@@ -525,7 +595,7 @@ export class Game {
 
   _updateEnemies(dt) {
     const p = this.player;
-    const fireMul = DIFFICULTY.enemyFire;
+    const fireMul = DIFFICULTY.enemyFire * this.plan.mul.fire;
     for (const e of this.enemies) {
       e.t += dt;
       e.flash = Math.max(0, e.flash - dt);
@@ -541,7 +611,7 @@ export class Game {
       else this._stuka(e, dt, p, fireMul);
 
       // damaged aircraft trail smoke
-      if (e.hp < e.def.hp * 0.5 && Math.random() < dt * 25) this.fx.smoke(e.x + rand(-10, 10), e.y - 10, 6 * e.scale, 0.8, 0, -40, '60,60,60');
+      if (e.hp < e.maxHp * 0.5 && Math.random() < dt * 25) this.fx.smoke(e.x + rand(-10, 10), e.y - 10, 6 * e.scale, 0.8, 0, -40, '60,60,60');
 
       if (!e.through && (e.type === 'he111' || e.type === 'ju87') && e.y > LONDON_LINE) this._reachLondon(e);
     }
@@ -562,7 +632,7 @@ export class Game {
     } else if (e.phase === 'break') {
       turn = clamp(angleDiff(e.heading, e.breakTo) * 4, -3.2, 3.2);
       e.heading += turn * dt;
-      e.speed = Math.min(e.speed + 300 * dt, e.def.speed * 1.5 * DIFFICULTY.enemySpeed);
+      e.speed = Math.min(e.speed + 300 * dt, e.def.speed * 1.5 * e.speedMul);
     } else if (e.phase === 'headon') {
       turn = Math.sin(e.t * 3 + e.seed) * 0.35;
       e.heading = Math.PI / 2 + turn * 0.2;
@@ -613,7 +683,7 @@ export class Game {
         this.audio.play('stuka');
       }
     } else {
-      e.vy = Math.min(e.vy + 900 * dt, def.diveSpeed * DIFFICULTY.enemySpeed);
+      e.vy = Math.min(e.vy + 900 * dt, def.diveSpeed * e.speedMul);
       e.y += e.vy * dt;
       e.x = approach(e.x, e.tx, 140 * dt);
       e.scale = Math.min(1.3, e.scale + dt * 0.9);
@@ -627,7 +697,7 @@ export class Game {
   }
 
   _eShot(x, y, a, speedMul = 1) {
-    const s = ENEMY_BULLET_SPEED * DIFFICULTY.enemyBulletSpeed * speedMul;
+    const s = ENEMY_BULLET_SPEED * DIFFICULTY.enemyBulletSpeed * this.plan.mul.bullet * speedMul;
     this.eBullets.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s });
     this.audio.play('eshot');
   }
@@ -640,6 +710,7 @@ export class Game {
     const dmg = bomber ? DESTINATION.bomberDamage : DESTINATION.stukaDamage;
     if (!dmg) return;
     this.stats.through++;
+    this.waveThrough++;
     this.strikes.push({
       x: clamp(e.x, 40, W - 40), y0: e.y, t: 0,
       T: DESTINATION.bombFallTime * (bomber ? 1 : 0.6),
@@ -685,15 +756,19 @@ export class Game {
   }
 
   _addScore(n, x, y) {
-    this.score += n;
     this.fx.text(x, y - 20, String(n), n >= 500 ? '#ffe680' : '#ffffff', n >= 500 ? 26 : 20);
+    this._addPoints(n);
+  }
+
+  _addPoints(n) {
+    this.score += n;
     while (this.score >= this.nextAward) {
       this.nextAward += SPECIAL.awardEvery;
-      if (this.specials < SPECIAL.max) {
-        this.specials++;
-        this.toast('+1 SCRAMBLE');
-        this.audio.play('oneUp');
-      }
+      this._awardScramble();
+    }
+    while (!this.ending && this.score >= lifeScore(this.livesEarned)) {
+      this.livesEarned++;
+      this._awardLife();
     }
   }
 
@@ -793,7 +868,7 @@ export class Game {
       this._renderPlayer(ctx);
       this._renderBullets(ctx);
       this._renderWarnings(ctx);
-      this._renderArea(ctx);
+      this._renderWaveMsg(ctx);
     }
     ctx.restore();
     if (this.fx.flash > 0) {
@@ -807,7 +882,7 @@ export class Game {
     else {
       this._renderHUD(ctx);
       if (this.state === 'paused') renderPause(this, ctx);
-      else if (this.state === 'over' || this.state === 'won') this._renderEnd(ctx);
+      else if (this.state === 'over') this._renderEnd(ctx);
     }
   }
 
@@ -835,8 +910,8 @@ export class Game {
       blit(ctx, planeSprite(e.type, e.def.length), e.x, e.y, rot, e.scale * bank, e.scale, a);
       if (e.flash > 0) blit(ctx, planeSprite(e.type, e.def.length, '#ffffff'), e.x, e.y, rot, e.scale * bank, e.scale, 0.75);
       // health tick for big, damaged bombers
-      if (e.type === 'he111' && !e.through && e.hp < e.def.hp) {
-        const w = 70, f = e.hp / e.def.hp, by = e.y - e.def.length * 0.6;
+      if (e.type === 'he111' && !e.through && e.hp < e.maxHp) {
+        const w = 70, f = e.hp / e.maxHp, by = e.y - e.def.length * 0.6;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         ctx.fillRect(e.x - w / 2 - 1, by, w + 2, 7);
         ctx.fillStyle = f > 0.5 ? '#ffd24a' : '#ff6a3d';
@@ -870,33 +945,21 @@ export class Game {
     ctx.lineCap = 'butt';
   }
 
-  // Location captions that follow the briefing map: the Channel -> the French coast.
-  // (Only the heading is shown; `sub` is kept for the planned cockpit-pilot callouts.)
-  // Area callouts that follow the briefing map: the Channel -> the French coast -> over France.
-  // Each one runs: pilot fades in, a few seconds later the heading appears on screen as he calls
-  // out the line in the side panel, the line stays up long enough to read, then he lingers and
-  // fades out. The triggers fire early by the lead time so the words land at the right moment.
-  _updateAreas(dt) {
-    const w = this.world;
-    const lead = (CALL.fadeIn + CALL.lead) * SCROLL.sea; // the lead time, in scrolled distance
-    const start = (id, title, line) => {
-      if (this.areasSeen.has(id) || this.callout) return; // one at a time
-      this.areasSeen.add(id);
-      this._startCallout(title, line);
-    };
+  // Opening callout: as the cliffs fall behind, the pilot fades in and calls out the line. It
+  // triggers early by the lead time so the words land over open water.
+  _updateOpening(dt) {
     this._tickCallout(dt);
-    if (w.dist > 1400 - lead) start('channel', 'THE CHANNEL', 'Intercept the raid over open water!');
-    if (w.franceCoastAt < Infinity) {
-      const edge = -260 + w.dist - w.franceCoastAt; // the French coastline, moving down the screen
-      if (edge > 40 - lead) start('coast', 'THE FRENCH COAST', 'Calais ahead. Catch the last of the raid!');
-      if (edge > VIEW.h + 60 - lead) start('france', 'OVER FRANCE', 'None of them get through!');
+    const lead = (CALL.fadeIn + CALL.lead) * SCROLL.sea; // the lead time, in scrolled distance
+    if (!this.channelSeen && !this.callout && this.world.dist > 1400 - lead) {
+      this.channelSeen = true;
+      this._startCallout('Intercept the raid over open water!');
     }
   }
 
-  // title: heading shown on screen while he speaks (null for none); lead: seconds before he speaks
-  _startCallout(title, line, lead = CALL.lead) {
+  // lead: seconds the pilot is on screen before he speaks
+  _startCallout(line, lead = CALL.lead) {
     const speak = CALL.fadeIn + lead, read = readTime(line);
-    this.callout = { title, line, t: 0, speak, quiet: speak + read, end: speak + read + CALL.after + CALL.fadeOut };
+    this.callout = { line, t: 0, speak, quiet: speak + read, end: speak + read + CALL.after + CALL.fadeOut };
   }
 
   _tickCallout(dt) {
@@ -916,21 +979,18 @@ export class Game {
     return { pilot, speaking, text };
   }
 
-  // The heading on screen, shown while the pilot is speaking
-  _renderArea(ctx) {
-    const c = this.callout;
-    if (!c || !c.title || this.state !== 'play') return;
-    const { text } = this._calloutState();
-    if (!text) return;
-    const y = 470;
-    ctx.globalAlpha = text * 0.9;
-    ctx.font = `bold 40px ${FONT}`;
-    const tw = ctx.measureText(c.title).width;
-    ctx.fillStyle = 'rgba(201,162,79,0.85)';
-    for (const sd of [-1, 1]) ctx.fillRect(W / 2 + sd * (tw / 2 + 24) - (sd < 0 ? 90 : 0), y - 1, 90, 2);
-    label(ctx, c.title, W / 2, y, 40, '#f3e6c0');
-    // no side panel (narrow window): the line goes under the heading instead
-    if (!sidePanel(this.display)) label(ctx, c.line, W / 2, y + 40, 18, '#dfe8ee');
+  // "WAVE n" / "WAVE n HELD"
+  _renderWaveMsg(ctx) {
+    const m = this.waveMsg;
+    if (!m || this.state !== 'play') return;
+    ctx.globalAlpha = Math.max(0, Math.min(1, m.t * 4, (WAVE_MSG - m.t) * 2.5));
+    ctx.font = `bold 22px ${FONT}`;
+    const subW = ctx.measureText(m.sub).width;
+    ctx.font = `bold 64px ${FONT}`;
+    const pw = Math.max(subW, ctx.measureText(m.title).width) + 72; // dark backing: readable over cloud and fields
+    plate(ctx, W / 2 - pw / 2, 290, pw, 128, 'rgba(9,15,24,0.62)');
+    label(ctx, m.title, W / 2, 340, 64, m.color);
+    label(ctx, m.sub, W / 2, 392, 22, '#dfe8ee');
     ctx.globalAlpha = 1;
   }
 
@@ -1125,8 +1185,9 @@ export class Game {
     const icon = lifeIcon(), iw = icon.canvas.width / icon.k, ih = icon.canvas.height / icon.k;
     plate(ctx, 18, H - 124, 250, 106);
     label(ctx, String(this.score).padStart(7, '0'), 34, H - 102, 28, '#ffffff', 'left', MONO);
+    label(ctx, `WAVE ${this.wave}`, 256, H - 102, 16, '#ffe680', 'right');
     for (let i = 0; i < Math.max(0, this.lives); i++) ctx.drawImage(icon.canvas, 34 + i * 36, H - 86, iw * 0.75, ih * 0.75);
-    keycap(ctx, 'X', 34, H - 46, this._device() === 'pad');
+    keycap(ctx, this._device() === 'pad' ? 'X' : 'K', 34, H - 46, this._device() === 'pad');
     for (let i = 0; i < SPECIAL.max; i++) {
       ctx.globalAlpha = i < this.specials ? 1 : 0.2;
       ctx.drawImage(icon.canvas, 74 + i * 36, H - 52, iw * 0.7, ih * 0.7);
@@ -1140,7 +1201,7 @@ export class Game {
     ctx.globalAlpha = 1;
   }
 
-  // Current message lines: mission banner, toast, early control hint.
+  // Current message lines: banner, toast, early control hint.
   _messages() {
     const out = [];
     const b = this.bannerMsg;
@@ -1150,11 +1211,11 @@ export class Game {
       out.push({ text: b.sub, size: 16, color: '#dfe8ee', a });
     }
     if (this.toastMsg) out.push({ text: this.toastMsg.text, size: 16, color: '#9fe0ff', a: Math.max(0, Math.min(1, (2.6 - this.toastMsg.t) * 3)) });
-    if (this.state === 'play' && this.waveT < 7) {
+    if (this.state === 'play' && this.wave === 1 && this.waveT < 7) {
       const pad = this._device() === 'pad';
       const a = Math.min(1, (7 - this.waveT) / 1.5);
-      out.push({ text: pad ? 'Hold A / RT to fire' : 'Hold SPACE to fire', size: 16, color: '#ffffff', a });
-      out.push({ text: pad ? 'Left stick to steer · X scramble' : 'WASD / arrows steer · X scramble', size: 16, color: '#ffffff', a });
+      out.push({ text: 'Guns fire automatically', size: 16, color: '#ffffff', a });
+      out.push({ text: pad ? 'Left stick to steer · X scramble' : 'WASD / arrows steer · K scramble', size: 16, color: '#ffffff', a });
     }
     return out;
   }
@@ -1184,13 +1245,13 @@ export class Game {
 
     const icon = lifeIcon(), iw = icon.canvas.width / icon.k, ih = icon.canvas.height / icon.k;
     left('AIRCRAFT', 206, 15, '#9fb4c4');
-    const lk = Math.min(1.15, (w / 3 - 8) / iw);
+    const lk = Math.min(1.15, (w / Math.max(3, this.lives) - 8) / iw);
     for (let i = 0; i < Math.max(0, this.lives); i++) ctx.drawImage(icon.canvas, x0 + i * (iw * lk + 8), 226, iw * lk, ih * lk);
     rule(290);
 
     const pad = this._device() === 'pad';
     left('SCRAMBLE', 318, 15, this.specials ? '#ffe680' : '#7d8890');
-    keycap(ctx, 'X', x0 + w - 30, 310, pad);
+    keycap(ctx, pad ? 'X' : 'K', x0 + w - 30, 310, pad);
     const sk = Math.min(1, (w / SPECIAL.max - 6) / iw);
     for (let i = 0; i < SPECIAL.max; i++) {
       ctx.globalAlpha = i < this.specials ? 1 : 0.2;
@@ -1199,8 +1260,12 @@ export class Game {
     ctx.globalAlpha = 1;
     rule(400);
 
-    // messages (mission banners, toasts, early hints), wrapped to the panel
-    let y = 436;
+    left('WAVE', 430, 15, '#9fb4c4');
+    label(ctx, String(Math.max(1, this.wave)), x0 + w, 430, 34, '#ffe680', 'right', MONO);
+    rule(458);
+
+    // messages (banners, toasts, early hints), wrapped to the panel
+    let y = 494;
     for (const m of this._messages()) {
       ctx.globalAlpha = m.a;
       ctx.font = `bold ${m.size}px ${FONT}`;
@@ -1211,7 +1276,7 @@ export class Game {
       y += 8;
     }
     ctx.globalAlpha = 1;
-    if (this.state === 'play' || this.state === 'paused' || this.state === 'won') this._renderPilot(ctx, sp);
+    if (this.state === 'play' || this.state === 'paused') this._renderPilot(ctx, sp);
   }
 
   // ------------------------------------------------------------------------ screens
@@ -1220,25 +1285,24 @@ export class Game {
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(6,12,20,0.72)';
     ctx.fillRect(0, 0, W, H);
-    const won = this.state === 'won';
     const s = this.stats;
-    const title = won ? 'LONDON HOLDS' : s.reason === 'london' ? 'LONDON HAS FALLEN' : 'SHOT DOWN';
-    const sub = won ? 'The raid is broken. The squadron returns to Hornchurch.' : s.reason === 'london' ? 'Too many bombers got through.' : 'No aircraft left to fly.';
-    label(ctx, title, W / 2, 250, 72, won ? '#ffe680' : '#ff8a6a');
-    label(ctx, sub, W / 2, 314, 22, '#dfe8ee');
-    plate(ctx, W / 2 - 300, 360, 600, won ? 300 : 230);
+    const title = s.reason === 'london' ? 'LONDON HAS FALLEN' : 'SHOT DOWN';
+    const why = s.reason === 'london' ? 'Too many bombers got through' : 'No aircraft left to fly';
+    label(ctx, title, W / 2, 250, 72, '#ff8a6a');
+    label(ctx, `${why}. You reached wave ${this.wave}.`, W / 2, 314, 22, '#dfe8ee');
+    plate(ctx, W / 2 - 300, 360, 600, 230);
     const rows = [
+      ['Waves held', s.held],
       ['Enemy aircraft destroyed', s.kills],
       ['Bombers shot down', s.bombersDown],
       ['Raiders through to London', s.through],
       ['London', `${Math.ceil(this.london)}%`],
     ];
-    if (won && s.bonus) rows.push(['London bonus', `+${s.bonus.londonBonus}`], ['Aircraft bonus', `+${s.bonus.lifeBonus}`]);
     rows.forEach((r, i) => {
       label(ctx, r[0], W / 2 - 260, 396 + i * 40, 22, '#ffffff', 'left');
       label(ctx, String(r[1]), W / 2 + 260, 396 + i * 40, 22, '#ffe680', 'right', MONO);
     });
-    const yS = won ? 720 : 650;
+    const yS = 650;
     label(ctx, `SCORE ${String(this.score).padStart(7, '0')}`, W / 2, yS, 40, '#ffffff', 'center', MONO);
     if (s.newHi) label(ctx, 'NEW HIGH SCORE', W / 2, yS + 46, 24, '#7fdc6a');
     const en = this.entry;
@@ -1268,6 +1332,12 @@ export class Game {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+// Score that earns the k-th extra aircraft (k from 0)
+function lifeScore(k) {
+  const { at, thenEvery } = EXTRA_LIVES;
+  return k < at.length ? at[k] : at[at.length - 1] + (k - at.length + 1) * thenEvery;
 }
 
 // Autopilot for the attract demo: chase the lowest bomber, sidestep incoming rounds.

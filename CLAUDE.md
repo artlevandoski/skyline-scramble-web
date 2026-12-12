@@ -4,9 +4,13 @@ This repo holds the **browser version of Skyline Scramble: The Channel, 1940**, 
 arcade shooter. The player flies a Spitfire Mk I and defends London from He 111 bombers, Bf 109 fighters
 and Ju 87 Stuka dive bombers over the English Channel.
 
+The game is an **endless wave shooter**: the player holds out for as long as they can, and every wave is bigger,
+faster and tougher. It was originally a scripted two-minute mission.
+
 It is the **playable web demo and teaser**. The full release version is being developed separately in Unity 6
 (`C:\Unity Projects\skyline-scramble`, which may be renamed `Skyline Scramble`). That project is a port of
-this one, so this web build is also the reference for how the game behaves.
+this one, made from the two-minute mission version, so it doesn't have the endless waves unless they've been
+ported since.
 
 The folder was renamed from `afterburners` to `skyline-scramble-web`. It used to also hold an earlier jet game,
 "Jet Aces", which was removed. It's still in git history (last present in commit `abe786f`) if it's ever needed.
@@ -35,13 +39,13 @@ Opening the HTML directly from disk won't work, because browsers block ES module
 ```
 channel1940.html               page shell
 src/channel/main.js            bootstrap + loop (1440x1080 4:3 field via src/engine/display.js, side panels)
-src/channel/tuning.js          every gameplay number worth adjusting (DIFFICULTY, MUSIC, ATTRACT, ...)
-src/channel/waves.js           mission timeline (timed spawns, banners, French coast arrival) and formations
+src/channel/tuning.js          every gameplay number worth adjusting (WAVES, DIFFICULTY, MUSIC, ATTRACT, ...)
+src/channel/waves.js           endless wave generator (buildWave) and formations
 src/channel/game.js            states, menus, player, enemies, collisions, HUD, callouts, high scores, end screens
 src/channel/screens.js         title, pause, options, controls, Mission Objective briefing with situation map
 src/channel/title-backdrop.js  night London title scene (searchlights, flak, skyline)
 src/channel/ui.js              canvas text / panel helpers
-src/channel/world.js           sea, coastlines (England cliffs → Channel → French coast), ships, clouds, London damage
+src/channel/world.js           sea, the Dover cliffs at the start, ships, clouds, London damage
 src/channel/art.js             sprite lookup, bullets, bombs, London skyline
 src/channel/spitfire-art.js    detailed Spitfire Mk I
 src/channel/enemy-art.js       detailed Bf 109 E, He 111 H, Ju 87 B
@@ -50,6 +54,7 @@ src/channel/bezel.js           side panels: HUD panel, pilot callouts, aircraft 
 src/channel/input.js           keyboard + gamepad mapping
 src/channel/audio.js           gun, engine drone, dive siren, air-raid siren (extends src/engine/audio.js)
 src/dev/export-assets.js       dev-only exporter of art, sound and data for the Unity project
+src/dev/classic-mission.js     the old two-minute mission timeline, used only by the exporter
 src/engine/                    display scaling, synth audio base, fx particles, sprite helpers, util
 src/config.js                  fonts, STORAGE_PREFIX ('jetaces:', kept so saved scores survive), default volumes
 src/platform/platform.js       storage, fullscreen, lifecycle
@@ -67,18 +72,28 @@ synthesized. The only asset files are the logo and the music.
   because browsers don't count it as a user gesture.
 - **Attract mode:** after 20 s idle on the title, a silent demo plays under the top-10 high-score table. Any key
   returns to the title.
-- **High scores:** a top-10 table saved in localStorage. Only runs that make the top 10 are asked for initials,
+- **High scores:** a top-10 table with the wave reached, saved in localStorage (`endless-scores`, separate from
+  the old mission's scores). Only runs that make the top 10 are asked for initials,
   and initials entry always starts blank.
 - **Briefing:** a Mission Objective screen with a situation map. B Flight is on the London side, with a short
   intercept arrow.
-- **Mission:** about 2 minutes along the route Dover cliffs → Channel → French coast.
-  - Area captions show the heading only: THE CHANNEL, THE FRENCH COAST, OVER FRANCE.
+- **Endless waves:** play goes on until London falls or the last aircraft is lost. There is no win screen.
+  - `buildWave(n)` makes each wave from the numbers in `WAVES` (tuning.js), with some randomness. Aircraft count,
+    speed, hit points, fire rate and bullet speed all ramp up. Hit points have no cap.
+  - Stukas join on wave 3 and head-on fighter passes on wave 4. Every 5th wave is a main raid: 35% more aircraft
+    and the siren.
+  - Play starts over the Dover cliffs, then stays over open water for the whole run. There are no other areas.
+  - Clearing a wave pays a bonus and repairs London by 5%. If nothing got through it repairs 10% and earns a
+    Scramble. Clearing a raid earns an extra aircraft.
+  - Score also earns a Scramble every 25,000 points, and an extra aircraft at 25k, 75k, 150k, 250k and then every
+    150k (`EXTRA_LIVES`). You can hold at most 5 of each; awards above that are lost.
+  - To jump to a wave while testing: `__channel.wave = 9; __channel.plan = null` in the console starts wave 10.
+  - There are no area captions; the user doesn't want place labels during play.
   - Bombers that cross the dashed line bomb London; the London meter is at the bottom centre.
   - Ju 87s show a klaxon and a red DIVE! warning before diving.
-  - Scramble (X) is a limited special in which a friendly flight sweeps the screen.
+  - Scramble (K, or X on a controller) is a limited special in which a friendly flight sweeps the screen.
 - **Pilot callouts:** a pilot portrait appears in the left side panel 2.5 s before each line, shows the line long
-  enough to read, lingers 2.5 s after, then fades. "Job well done!" on victory, in the same place and at the
-  same size as the in-mission callouts.
+  enough to read, lingers 2.5 s after, then fades. "Job well done!" after beating a main raid.
 - **Pause menu:** Resume, Restart, Options, Controls, Quit to title. Options are saved:
   - music volume, effects volume, sound on/off
   - screen shake
@@ -91,8 +106,8 @@ synthesized. The only asset files are the logo and the music.
 | Action | Keyboard | Controller |
 |---|---|---|
 | Steer | WASD / arrows | Left stick / D-pad |
-| Fire (hold) | Space | A / RT |
-| Scramble | X | X |
+| Fire | Automatic while enemies are on screen | Automatic |
+| Scramble | K | X |
 | Pause | Esc / P | Start |
 | Restart (paused / game over) | R | Y |
 | Quit to title | Q | Back |
@@ -111,11 +126,11 @@ That writes 54 files:
 - `export/art`: aircraft PNGs at 2× plus white hit-flash versions, fx, clouds and shadows, sea and land tiles,
   the London band, the title backdrop, the pilot portrait and the logo
 - `export/audio`: 19 sound effects as WAV, a seamless engine loop and the music
-- `export/data`: `tuning.json` and `mission_channel_1940.json`
+- `export/data`: `tuning.json` and `mission_channel_1940.json` (still the old two-minute mission)
 
 Copy those into the Unity project's `Assets/Resources/{Art,Audio,Data}`.
 
-If you change tuning, waves or art here and want the Unity version to match, re-export.
+If you change tuning or art here and want the Unity version to match, re-export.
 
 ## Working preferences
 
