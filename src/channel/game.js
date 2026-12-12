@@ -36,6 +36,9 @@ const VOL_DEFAULT = 7; // slider position that plays at the tuned base volume (0
 const IMPACT_Y = 1004; // where bombs burst on the London skyline
 const SHADOW = { dx: 26, dy: 40 }; // shadow offset per unit of altitude (sun upper-left)
 
+// Tells the host page what is happening; web/leaderboard.js listens. Harmless when nothing does.
+const emit = (name, detail) => window.dispatchEvent(new CustomEvent('skyline:' + name, { detail }));
+
 export class Game {
   constructor({ input, audio, platform, display }) {
     this.input = input;
@@ -155,6 +158,10 @@ export class Game {
         this.endT += dt;
         this.world.update(dt);
         this.fx.update(dt);
+        if (!this.reported && this.endT > 1.2 && (!this.entry || this.entry.done)) {
+          this.reported = true;
+          emit('runend', { score: this.score, wave: this.wave, initials: this.entry ? this.entry.letters.join('') : '' });
+        }
         if (this.endT > 1.2) {
           if (this.entry && !this.entry.done) this._entryUpdate();
           else if (this.entry && this.endT - this.entry.doneT < 0.4) break;
@@ -177,6 +184,7 @@ export class Game {
     this.state = 'play';
     this.audio.play('start');
     this.audio.restartTrack();
+    emit('runstart');
   }
 
   toTitle() {
@@ -187,6 +195,7 @@ export class Game {
     this.idleT = 0;
     this.page = null;
     this.menuIndex = 0;
+    emit('menu');
   }
 
   // Attract mode: the game flies itself (silently) under the high-score table.
@@ -416,6 +425,7 @@ export class Game {
       ? { letters: ['', '', ''], slot: 0, rank, done: false, doneT: 0 } // always blank: never someone else's initials
       : null;
     this.state = 'over';
+    this.reported = false; // 'runend' not sent yet
     this.endT = 0;
     this.bannerMsg = null;
     this.waveMsg = null;

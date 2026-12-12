@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node serve.mjs 8081",
-    "dev": "node serve.mjs 8081"
+    "dev": "node serve.mjs 8081",
+    "build": "node scripts/build.mjs"
   }
 }

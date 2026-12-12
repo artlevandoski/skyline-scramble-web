@@ -54,11 +54,15 @@ src/channel/bezel.js           side panels: HUD panel, pilot callouts, aircraft 
 src/channel/input.js           keyboard + gamepad mapping
 src/channel/audio.js           gun, engine drone, dive siren, air-raid siren (extends src/engine/audio.js)
 src/dev/export-assets.js       dev-only exporter of art, sound and data for the Unity project
+src/dev/site-art.js            dev-only: draws the icons and website pictures from the game's art
+scripts/build.mjs              `npm run build`: packages the game into dist/ (git-ignored)
+web/                           web-only extras copied into dist/: icons, manifest, leaderboard.js overlay
 src/dev/classic-mission.js     the old two-minute mission timeline, used only by the exporter
 src/engine/                    display scaling, synth audio base, fx particles, sprite helpers, util
 src/config.js                  fonts, STORAGE_PREFIX ('jetaces:', kept so saved scores survive), default volumes
 src/platform/platform.js       storage, fullscreen, lifecycle
-assets/images/skyline-scramble-logo.png   title logo (transparent PNG)
+assets/images/skyline-scramble-logo.webp  title logo the game loads
+assets/images/skyline-scramble-logo.png   full-quality original, used by the exporter (not shipped)
 assets/audio/defend-the-square.mp3        music, "Defend the Square"
 ```
 
@@ -132,6 +136,18 @@ Copy those into the Unity project's `Assets/Resources/{Art,Audio,Data}`.
 
 If you change tuning or art here and want the Unity version to match, re-export.
 
+## Publishing on totgu.com
+
+The game is packaged for https://skylinescramble.totgu.com, like the user's other arcade games (Space Racer, After
+Hours Arcade). The website is a Cloudflare Worker in `C:\Website Projects\skylinescramble`: a welcome page, the
+game in `site/play/` (the contents of `dist/`) and a leaderboard API. Its README has the deploy steps. The game's card
+is in `C:\Website Projects\totgu\site\arcade.html`.
+
+- `game.js` fires `skyline:menu`, `skyline:runstart` and `skyline:runend` events on window; `web/leaderboard.js` uses
+  them to offer posting the score.
+- `window.__channel` only exists on localhost.
+- If scoring, London damage or rewards change, update the welcome page and `maxScore` in the site's `src/worker.js`.
+
 ## Working preferences
 
 - Keep changes focused. When the user asks for a small change, don't make major ones.
@@ -142,5 +158,6 @@ If you change tuning or art here and want the Unity version to match, re-export.
 
 ## Ideas for this version
 
-- Publish as a demo: itch.io, or static hosting such as GitHub Pages or Netlify.
+- Touch controls, so it can be played on phones and tablets.
+- Publish on itch.io too (zip `dist/`).
 - Add a "wishlist on Steam" link to the title and end screens once the Steam page exists.

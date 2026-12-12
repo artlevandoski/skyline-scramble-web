@@ -8,7 +8,7 @@ import { FONT, MONO } from '../config.js';
 const W = VIEW.w, H = VIEW.h;
 
 const logo = new Image();
-logo.src = 'assets/images/skyline-scramble-logo.png';
+logo.src = 'assets/images/skyline-scramble-logo.webp';
 
 function drawLogo(ctx, cx, y, w) {
   if (!logo.complete || !logo.naturalWidth) return 0;

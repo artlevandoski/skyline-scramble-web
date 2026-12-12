@@ -105,6 +105,9 @@ src/channel/bezel.js           arcade-cabinet side panels: HUD, callouts, recogn
 src/channel/input.js           keyboard + gamepad mapping
 src/channel/audio.js           gun, engine drone, dive siren, air-raid siren
 src/dev/export-assets.js       dev-only exporter for the Unity project
+src/dev/site-art.js            dev-only: draws the icons and website pictures
+scripts/build.mjs              packages the game into dist/ for hosting
+web/                           web-only extras copied into dist/ (icons, manifest, leaderboard overlay)
 src/dev/classic-mission.js     the old two-minute mission, used only by the exporter
 ```
 
@@ -117,8 +120,20 @@ The Unity project uses art, sound and data exported from this build:
 3. In the console, run `(await import('/src/dev/export-assets.js')).exportAll()`.
 4. Copy `export/{art,audio,data}` into the Unity project's `Assets/Resources/{Art,Audio,Data}`.
 
-## Publishing the demo
+## Publishing on totgu.com
 
-The folder is a static site and needs no build step. To publish it:
-- Zip the folder (without `export/` and `.git/`) for itch.io as an HTML5 game, or put it on any static host.
-- `index.html` redirects to the game.
+The game goes in the `/play/` folder of https://skylinescramble.totgu.com. The welcome page and online leaderboard
+for that site live in `C:\Website Projects\skylinescramble`, and its README has the deploy steps.
+
+```powershell
+npm.cmd run build
+```
+
+That writes `dist/` (about 4 MB): the game without its dev tools, plus the extras in `web/` (icons, share image,
+manifest and the online leaderboard overlay). Copy the contents of `dist/` into the site's `site/play/`. It uses
+relative paths, so the same folder also works zipped for itch.io or on any static host. The leaderboard overlay
+only switches on at totgu.com or when the game is served from `/play/`.
+
+To redraw the icons and website pictures from the game's art, run the export server as above, then run
+`await (await import('/src/dev/site-art.js')).renderSiteArt()` in the console. They land in `export/site/`: the
+icons and `og-image.jpg` go in `web/`, the rest in the website's `site/img/`.

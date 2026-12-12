@@ -1,0 +1,15 @@
+{
+  "name": "Skyline Scramble",
+  "short_name": "Skyline",
+  "description": "Fly a Spitfire and hold the line over the Channel for as long as you can.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1016",
+  "theme_color": "#0b1016",
+  "icons": [
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

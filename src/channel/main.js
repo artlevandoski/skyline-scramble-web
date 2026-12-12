@@ -46,4 +46,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-window.__channel = game; // handy for tweaking in the console
+// handy for tweaking in the console; left out of the live site
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__channel = game;
