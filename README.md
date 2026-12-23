@@ -1,7 +1,7 @@
 # Skyline Scramble: The Channel, 1940 (web version)
 
 A WWII vertical-scrolling arcade shooter for the browser, and the playable demo of Skyline Scramble. The
-full release version is in development in Unity 6 at `C:\Unity Projects\skyline-scramble`.
+full release version is in development in Unity 6 at `G:\Projects\Skyline Scramble`.
 
 You fly a **Spitfire Mk I** over the Channel.
 - Shoot down **He 111** bombers before they cross into **London**, the skyline with Big Ben and the Houses of
@@ -123,7 +123,7 @@ The Unity project uses art, sound and data exported from this build:
 ## Publishing on totgu.com
 
 The game goes in the `/play/` folder of https://skylinescramble.totgu.com. The welcome page and online leaderboard
-for that site live in `C:\Website Projects\skylinescramble`, and its README has the deploy steps.
+for that site live in `G:\Projects\skyline-scramble-website`, and its README has the deploy steps.
 
 ```powershell
 npm.cmd run build

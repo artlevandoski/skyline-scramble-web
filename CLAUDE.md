@@ -8,7 +8,7 @@ The game is an **endless wave shooter**: the player holds out for as long as the
 faster and tougher. It was originally a scripted two-minute mission.
 
 It is the **playable web demo and teaser**. The full release version is being developed separately in Unity 6
-(`C:\Unity Projects\skyline-scramble`, which may be renamed `Skyline Scramble`). That project is a port of
+(`G:\Projects\Skyline Scramble`). That project is a port of
 this one, made from the two-minute mission version, so it doesn't have the endless waves unless they've been
 ported since.
 
@@ -139,9 +139,9 @@ If you change tuning or art here and want the Unity version to match, re-export.
 ## Publishing on totgu.com
 
 The game is packaged for https://skylinescramble.totgu.com, like the user's other arcade games (Space Racer, After
-Hours Arcade). The website is a Cloudflare Worker in `C:\Website Projects\skylinescramble`: a welcome page, the
+Hours Arcade). The website is a Cloudflare Worker in `G:\Projects\skyline-scramble-website`: a welcome page, the
 game in `site/play/` (the contents of `dist/`) and a leaderboard API. Its README has the deploy steps. The game's card
-is in `C:\Website Projects\totgu\site\arcade.html`.
+is in `G:\Projects\totgu\site\arcade.html`.
 
 - `game.js` fires `skyline:menu`, `skyline:runstart` and `skyline:runend` events on window; `web/leaderboard.js` uses
   them to offer posting the score.
