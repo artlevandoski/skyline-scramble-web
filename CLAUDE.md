@@ -7,10 +7,9 @@ and Ju 87 Stuka dive bombers over the English Channel.
 The game is an **endless wave shooter**: the player holds out for as long as they can, and every wave is bigger,
 faster and tougher. It was originally a scripted two-minute mission.
 
-It is the **playable web demo and teaser**. The full release version is being developed separately in Unity 6
-(`G:\Projects\Skyline Scramble`). That project is a port of
-this one, made from the two-minute mission version, so it doesn't have the endless waves unless they've been
-ported since.
+It inspired **Skyguard Squadron**, the full game being developed separately in Unity 6. Its code folder still has the
+old name, `G:\Projects\Skyline Scramble`. That project started as a port of this one, made from the two-minute mission
+version, so it doesn't have the endless waves unless they've been ported since.
 
 The folder was renamed from `afterburners` to `skyline-scramble-web`. It used to also hold an earlier jet game,
 "Jet Aces", which was removed. It's still in git history (last present in commit `abe786f`) if it's ever needed.
@@ -57,6 +56,7 @@ src/dev/export-assets.js       dev-only exporter of art, sound and data for the 
 src/dev/site-art.js            dev-only: draws the icons and website pictures from the game's art
 scripts/build.mjs              `npm run build`: packages the game into dist/ (git-ignored)
 web/                           web-only extras copied into dist/: icons, manifest, leaderboard.js overlay
+website/                       public copy of the welcome page and leaderboard API (not the one that publishes)
 src/dev/classic-mission.js     the old two-minute mission timeline, used only by the exporter
 src/engine/                    display scaling, synth audio base, fx particles, sprite helpers, util
 src/config.js                  fonts, STORAGE_PREFIX ('jetaces:', kept so saved scores survive), default volumes
@@ -113,8 +113,8 @@ synthesized. The only asset files are the logo and the music.
 | Fire | Automatic while enemies are on screen | Automatic |
 | Scramble | K | X |
 | Pause | Esc / P | Start |
-| Restart (paused / game over) | R | Y |
-| Quit to title | Q | Back |
+| Fly again (game over) | Enter / Space / R | A / Y |
+| Quit to title (game over) | Esc / Q | B / Back |
 | Mute · Fullscreen | M · F | |
 
 ## Exporting assets for the Unity project
@@ -145,6 +145,9 @@ is in `G:\Projects\totgu\site\arcade.html`.
 
 - `game.js` fires `skyline:menu`, `skyline:runstart` and `skyline:runend` events on window; `web/leaderboard.js` uses
   them to offer posting the score.
+- `website/` here is a copy of the site's source, without the live database ID and blocked-initials list, because this
+  repo is public. The site publishes from `G:\Projects\skyline-scramble-website`. Make changes there, then copy them
+  here, leaving those two things out.
 - `window.__channel` only exists on localhost.
 - If scoring, London damage or rewards change, update the welcome page and `maxScore` in the site's `src/worker.js`.
 

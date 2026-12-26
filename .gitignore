@@ -4,3 +4,11 @@ dist/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+.wrangler/
+.dev.vars
+.env*
+
+# Copied in when the website is put together (see website/README.md)
+website/site/play/
+website/site/*.png
+website/site/*.jpg

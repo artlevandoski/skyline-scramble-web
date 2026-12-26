@@ -1,7 +1,7 @@
 # Skyline Scramble: The Channel, 1940 (web version)
 
-A WWII vertical-scrolling arcade shooter for the browser, and the playable demo of Skyline Scramble. The
-full release version is in development in Unity 6 at `G:\Projects\Skyline Scramble`.
+A WWII vertical-scrolling arcade shooter for the browser, and the inspiration for Skyguard Squadron, the
+full game in development in Unity 6. Its code folder still has the old name, `G:\Projects\Skyline Scramble`.
 
 You fly a **Spitfire Mk I** over the Channel.
 - Shoot down **He 111** bombers before they cross into **London**, the skyline with Big Ben and the Houses of
@@ -39,8 +39,8 @@ modules on `file://`.
 | Fire | Automatic while enemies are on screen | Automatic |
 | Scramble: limited special, a friendly flight sweeps the screen | K | X |
 | Pause | Esc / P | Start |
-| Restart (paused or game over) | R | Y |
-| Quit to title (paused or game over) | Q | Back / Select |
+| Fly again (game over) | Enter / Space / R | A / Y |
+| Quit to title (game over) | Esc / Q | B / Back |
 | Menus: select / choose / back | Arrows or mouse / Enter, Space or click / Esc | D-pad or stick / A / B |
 | Sound on/off · Fullscreen | M · F | none |
 
@@ -108,6 +108,7 @@ src/dev/export-assets.js       dev-only exporter for the Unity project
 src/dev/site-art.js            dev-only: draws the icons and website pictures
 scripts/build.mjs              packages the game into dist/ for hosting
 web/                           web-only extras copied into dist/ (icons, manifest, leaderboard overlay)
+website/                       the welcome page and leaderboard API behind skylinescramble.totgu.com
 src/dev/classic-mission.js     the old two-minute mission, used only by the exporter
 ```
 

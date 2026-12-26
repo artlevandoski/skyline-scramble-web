@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skyline Scramble | Defend London over the Channel, 1940</title>
+<meta name="description" content="Skyline Scramble: fly a Spitfire, stop the bombers and hold the line over the Channel for as long as you can. Play free in your browser.">
+<meta name="theme-color" content="#0b1016">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Skyline Scramble">
+<meta property="og:description" content="Fly a Spitfire and hold the line over the Channel for as long as you can. Play free in your browser.">
+<meta property="og:image" content="https://skylinescramble.totgu.com/og-image.jpg">
+<meta property="og:url" content="https://skylinescramble.totgu.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="./play/assets/images/skyline-scramble-logo.webp">
+<style>
+  :root{
+    --bg:#0b1016; --panel:#121c28; --line:#2b3a4a; --brass:#c9a24f; --brass-hi:#e0bb68;
+    --cream:#f3e6c0; --text:#c9d4dc; --dim:#93a5b3; --red:#ff7d64; --blue:#9fd0ff;
+    --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+  img{max-width:100%;height:auto;display:block}
+  a{color:var(--blue)}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+  .wrap{width:min(1100px,100% - 40px);margin-inline:auto}
+  section{padding:80px 0}
+  h2{font:700 clamp(34px,4.6vw,50px)/1.05 var(--display);color:var(--cream);margin:0 0 18px;text-wrap:balance}
+  h3{font:700 25px/1.15 var(--display);color:var(--cream);margin:0 0 6px}
+  p{margin:0}
+  .lede{max-width:62ch;margin-bottom:36px}
+
+  .back{position:fixed;z-index:20;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
+    padding:8px 14px;border-radius:8px;background:rgba(9,15,24,.88);border:2px solid #6d5a33;color:var(--cream);
+    text-decoration:none;font:600 15px/1.3 var(--body)}
+  .back:hover{border-color:var(--brass)}
+
+  .hero{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;display:grid;place-items:center;text-align:center;
+    padding:84px 20px 64px;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:0;z-index:-2;background:url("./img/hero.jpg") 50% 100%/cover no-repeat}
+  .hero::after{content:"";position:absolute;inset:0;z-index:-1;
+    background:radial-gradient(60% 55% at 50% 52%,rgba(5,7,15,.62),rgba(5,7,15,.15)),linear-gradient(180deg,transparent 78%,var(--bg) 100%)}
+  .hero h1{margin:0}
+  .hero-logo{width:min(720px,90vw);margin:0 auto 12px}
+  .tagline{font:600 clamp(21px,2.7vw,28px)/1.3 var(--display);color:var(--cream);max-width:44ch;margin:0 auto 30px;
+    text-wrap:balance;text-shadow:0 2px 12px rgba(0,0,0,.9)}
+  .actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:12px;padding:15px 30px;border-radius:8px;border:2px solid var(--brass);
+    background:var(--brass);color:#152029;font:700 23px/1 var(--display);text-decoration:none}
+  .btn:hover{background:var(--brass-hi);border-color:var(--brass-hi)}
+  .btn:active{transform:translateY(2px)}
+  .btn svg{width:18px;height:18px}
+  .btn.quiet{background:rgba(9,15,24,.7);color:var(--cream);border-color:#6d5a33}
+  .btn.quiet:hover{border-color:var(--brass)}
+  .needs{margin-top:20px;color:var(--text);text-shadow:0 1px 8px #000}
+  .touch-note{display:none}
+  .top-score{display:inline-block;margin-top:18px;padding:8px 16px;border-radius:8px;background:rgba(9,15,24,.85);border:1px solid #6d5a33;color:var(--cream)}
+  .top-score b{color:#ffe680}
+  .top-score[hidden]{display:none}
+
+  .brief{display:grid;grid-template-columns:1.15fr 1fr;gap:48px;align-items:center}
+  .shot{border-radius:10px;border:1px solid var(--line);width:100%}
+  .orders{display:grid;gap:22px}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin-top:30px;padding-top:26px;border-top:1px solid var(--line);align-items:center}
+  kbd{font:600 14px ui-monospace,Consolas,monospace;color:#152029;background:#e8edf0;border-radius:5px;padding:3px 8px;white-space:nowrap}
+
+  .threats{border-top:1px solid var(--line)}
+  .threat{display:grid;grid-template-columns:130px 1fr auto;gap:28px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}
+  .threat img{width:112px;height:112px;object-fit:contain;margin:auto;transform:rotate(180deg)}
+  .threat .cost{text-align:right;font:600 19px/1.35 var(--display);color:var(--dim);white-space:nowrap}
+  .threat .cost b{display:block;font-size:27px;font-weight:700;color:var(--red)}
+  .threat .cost b.none{color:var(--dim)}
+
+  .rewards{display:grid;grid-template-columns:1fr 1.15fr;gap:48px;align-items:center}
+  .rewards dl{margin:0;display:grid;gap:20px}
+  .rewards dt{font:700 25px/1.15 var(--display);color:var(--cream);margin-bottom:4px}
+  .rewards dd{margin:0}
+
+  .board-layout{display:grid;grid-template-columns:1.4fr 1fr;gap:48px;align-items:start}
+  .board{background:var(--panel);border:1px solid #6d5a33;border-radius:10px;padding:18px 20px}
+  .tabs{display:flex;gap:8px;margin-bottom:10px}
+  .tab{flex:1;padding:10px;border-radius:6px;cursor:pointer;background:transparent;color:var(--dim);border:1px solid transparent;font:700 19px/1 var(--display)}
+  .tab:hover{color:var(--cream)}
+  .tab[aria-pressed=true]{color:var(--cream);background:#1b2937;border-color:var(--line)}
+  #board-body{min-height:240px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font:600 15px var(--body);color:var(--dim);text-align:left;padding:6px 8px}
+  td{padding:9px 8px;border-top:1px solid var(--line);color:var(--cream)}
+  th.num,td.num{text-align:right}
+  td.rank{width:44px;color:var(--dim)}
+  td.who{font:700 19px ui-monospace,Consolas,monospace;letter-spacing:.14em}
+  td.pts{font-weight:600;color:#ffe680}
+  td.when{font-size:15px;color:var(--dim);white-space:nowrap}
+  .board-empty{text-align:center;padding:80px 10px;color:var(--dim)}
+  .join p{margin-bottom:24px}
+
+  footer{border-top:1px solid var(--line);padding:30px 0 44px;font-size:15px;color:var(--dim)}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+
+  @media (pointer:coarse){.needs{display:none}.needs.touch-note{display:block}}
+  @media (max-width:820px){
+    section{padding:60px 0}
+    .brief,.rewards,.board-layout{grid-template-columns:1fr;gap:32px}
+    .rewards .shot{order:2}
+    .threat{grid-template-columns:84px 1fr;gap:6px 18px}
+    .threat img{width:80px;height:80px;grid-row:span 2}
+    .threat .cost{grid-column:2;text-align:left}
+    .threat .cost b{display:inline;margin-right:10px;font-size:21px}
+    .when{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<a class="back" href="https://totgu.com/arcade">◀ TOtGU Arcade</a>
+
+<header class="hero">
+  <div>
+    <h1><img class="hero-logo" src="./play/assets/images/skyline-scramble-logo.webp" alt="Skyline Scramble" width="1680" height="771"></h1>
+    <p class="tagline">The Channel, 1940. The bombers are heading for London, and you're in the way.</p>
+    <div class="actions">
+      <a class="btn" href="./play/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l15-8.5z" fill="currentColor"/></svg>Play now</a>
+      <a class="btn quiet" href="#leaderboard">Leaderboard</a>
+    </div>
+    <p class="needs">Free in your browser. Play with a keyboard or a controller.</p>
+    <p class="needs touch-note">You'll need a keyboard or a controller for this one. It doesn't have touch controls.</p>
+    <div class="top-score" id="top-score" hidden></div>
+  </div>
+</header>
+
+<main>
+  <section id="how">
+    <div class="wrap brief">
+      <img class="shot" src="./img/shot-3.jpg" alt="A Spitfire firing up at a formation of Heinkel bombers and their fighter escort, with London along the bottom of the screen" width="1440" height="1080" loading="lazy">
+      <div>
+        <h2>Hold the line for as long as you can</h2>
+        <div class="orders">
+          <p>London runs along the bottom of the screen. Any bomber that crosses the dashed line drops its bombs on the city.</p>
+          <p>Every wave is bigger, faster and tougher than the last, and every fifth one is a main raid. There's no final wave. You fly until London falls or you run out of aircraft.</p>
+          <p>Your guns fire by themselves, so all you have to do is fly.</p>
+        </div>
+        <div class="keys">
+          <span><kbd>WASD</kbd> or arrows</span><span>Steer (left stick or D-pad)</span>
+          <span><kbd>K</kbd></span><span>Scramble (X on a controller)</span>
+          <span><kbd>Esc</kbd></span><span>Pause (Start)</span>
+          <span><kbd>F</kbd></span><span>Fullscreen</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="threats">
+    <div class="wrap">
+      <h2>What's coming</h2>
+      <p class="lede">London starts at 100%. This is what each aircraft costs if you let it past.</p>
+      <div class="threats">
+        <article class="threat">
+          <img src="./img/he111.webp" alt="" loading="lazy">
+          <div><h3>Heinkel He 111 bomber</h3><p>Slow, tough and flying straight for London. Always your first target.</p></div>
+          <p class="cost"><b>London −10%</b> 500 points</p>
+        </article>
+        <article class="threat">
+          <img src="./img/ju87.webp" alt="" loading="lazy">
+          <div><h3>Junkers Ju 87 dive bomber</h3><p>Arrives on wave 3. When the klaxon sounds and you see the red DIVE! marker, get out from under it.</p></div>
+          <p class="cost"><b>London −6%</b> 300 points</p>
+        </article>
+        <article class="threat">
+          <img src="./img/bf109.webp" alt="" loading="lazy">
+          <div><h3>Messerschmitt Bf 109 fighter</h3><p>Escorts the bombers and comes after you. It won't bomb London, but it will happily shoot you down.</p></div>
+          <p class="cost"><b class="none">No damage</b> 150 points</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="rewards">
+    <div class="wrap rewards">
+      <div>
+        <h2>Help when you need it</h2>
+        <dl>
+          <div><dt>Scrambles</dt><dd>Call in B Flight to sweep the whole sky. You start with three, and earn one for every 25,000 points and every wave where nothing gets through.</dd></div>
+          <div><dt>Extra aircraft</dt><dd>Earn one at 25,000, 75,000, 150,000 and 250,000 points, then every 150,000. Beating a main raid earns one too.</dd></div>
+          <div><dt>Repairs</dt><dd>London recovers 5% after each wave, or 10% if nothing got through.</dd></div>
+        </dl>
+        <p style="margin-top:20px">You can hold five Scrambles and five aircraft at once, so don't save them all for later.</p>
+      </div>
+      <img class="shot" src="./img/shot-4.jpg" alt="Five friendly Spitfires sweeping up the screen during a Scramble" width="1440" height="1080" loading="lazy">
+    </div>
+  </section>
+
+  <section id="leaderboard">
+    <div class="wrap board-layout">
+      <div>
+        <h2>Leaderboard</h2>
+        <div class="board">
+          <div class="tabs" role="group" aria-label="Leaderboard range">
+            <button class="tab" type="button" aria-pressed="true" data-range="all">All time</button>
+            <button class="tab" type="button" aria-pressed="false" data-range="week">This week</button>
+          </div>
+          <div id="board-body" aria-live="polite"><p class="board-empty">Loading scores…</p></div>
+        </div>
+      </div>
+      <aside class="join">
+        <h2>Get on the board</h2>
+        <p>When your run ends, enter up to three initials and post your score. If two pilots tie, whoever got there first ranks higher.</p>
+        <a class="btn" href="./play/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l15-8.5z" fill="currentColor"/></svg>Play now</a>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Skyline Scramble, from the folks at <a href="https://totgu.com">Too Old to Grow Up</a></span>
+    <span>© <span data-year>2026</span></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  document.querySelector("[data-year]").textContent = new Date().getFullYear();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  const ago = (t) => {
+    const s = (Date.now() - t) / 1000;
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " hr ago";
+    if (s < 86400 * 30) return plural(Math.floor(s / 86400), "day");
+    return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  };
+  const body = document.getElementById("board-body");
+  let latest = 0; // ignore a slow answer for a tab that's no longer selected
+
+  async function load(range) {
+    const id = ++latest;
+    body.innerHTML = '<p class="board-empty">Loading scores…</p>';
+    try {
+      const r = await fetch(`/api/scores?range=${range}&limit=10`);
+      if (!r.ok) throw new Error();
+      const { scores } = await r.json();
+      if (range === "all" && scores.length) {
+        const top = document.getElementById("top-score");
+        top.innerHTML = `Top score: <b>${Number(scores[0].score).toLocaleString()}</b> by ${esc(scores[0].initials)}`;
+        top.hidden = false;
+      }
+      if (id !== latest) return;
+      if (!scores.length) {
+        body.innerHTML = `<p class="board-empty">No scores ${range === "week" ? "this week" : "yet"}. Be the first on the board!</p>`;
+        return;
+      }
+      body.innerHTML = `<table>
+        <thead><tr><th>#</th><th>Pilot</th><th class="num">Wave</th><th class="when">When</th><th class="num">Score</th></tr></thead>
+        <tbody>${scores.map((s, i) => `<tr>
+          <td class="rank">${i + 1}</td>
+          <td class="who">${esc(s.initials)}</td>
+          <td class="num">${Number(s.wave)}</td>
+          <td class="when">${ago(s.created_at)}</td>
+          <td class="num pts">${Number(s.score).toLocaleString()}</td></tr>`).join("")}</tbody></table>`;
+    } catch {
+      if (id === latest) body.innerHTML = '<p class="board-empty">The leaderboard isn\'t loading right now. Try again in a bit.</p>';
+    }
+  }
+
+  const tabs = document.querySelectorAll(".tab");
+  tabs.forEach((tab) => tab.addEventListener("click", () => {
+    tabs.forEach((t) => t.setAttribute("aria-pressed", t === tab));
+    load(tab.dataset.range);
+  }));
+  load("all");
+})();
+</script>
+</body>
+</html>
