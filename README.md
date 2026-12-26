@@ -1,3 +1,5 @@
+<img width="800" height="450" alt="Project Title Card-v1" src="https://github.com/user-attachments/assets/eb5d3c40-9e6e-42de-8348-02ac685f03ac" />
+
 # Skyline Scramble: The Channel, 1940 (web version)
 
 A WWII vertical-scrolling arcade shooter for the browser, and the inspiration for Skyguard Squadron, the
